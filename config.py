@@ -4,28 +4,25 @@ import yaml
 from pathlib import Path
 
 
-class Config:
-    def __init__(self, config_path: str = "config.yaml"):
-        self.config_path = config_path
-        self._data = {}
-        self.load()
+def load_config():
+    """加载配置文件"""
+    config_path = Path(__file__).parent / "config.yaml"
     
-    def load(self):
-        """加载配置文件"""
-        if not Path(self.config_path).exists():
-            self._data = {}
-            return
-        
-        with open(self.config_path, "r", encoding="utf-8") as f:
-            self._data = yaml.safe_load(f) or {}
+    with open(config_path, "r", encoding="utf-8") as f:
+        config = yaml.safe_load(f)
     
-    def get(self, key: str, default=None):
-        """获取配置项"""
-        return self._data.get(key, default)
+    # 替换环境变量
+    def replace_env_vars(obj):
+        if isinstance(obj, dict):
+            return {k: replace_env_vars(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            return [replace_env_vars(item) for item in obj]
+        elif isinstance(obj, str) and obj.startswith("${") and obj.endswith("}"):
+            env_var = obj[2:-1]
+            return os.environ.get(env_var, obj)
+        return obj
     
-    def __getitem__(self, key):
-        return self._data[key]
+    return replace_env_vars(config)
 
 
-# 全局配置实例
-config = Config()
+config = load_config()

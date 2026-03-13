@@ -156,3 +156,33 @@ xiaozhi-adapter/
 ## 更新日志
 
 查看 [CHANGELOG.md](CHANGELOG.md)
+
+## 安全配置
+
+**重要：不要将 OpenClaw token 提交到 Git！**
+
+### 配置步骤
+
+1. 复制配置模板：
+```bash
+cp .env.example .env
+```
+
+2. 编辑 `.env` 文件，填入真实的 token：
+```bash
+OPENCLAW_TOKEN=your_actual_token_here
+```
+
+3. 启动 adapter 时加载环境变量：
+```bash
+export $(cat .env | xargs)
+python3 adapter.py
+```
+
+或者使用 systemd/launchd 服务时在配置文件中设置环境变量。
+
+### 获取 OpenClaw Token
+
+```bash
+cat ~/.openclaw/openclaw.json | jq -r '.gateway.auth.token'
+```

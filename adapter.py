@@ -2,17 +2,14 @@
 小智 OpenClaw 适配器 - OpenAI 兼容 API
 将小智 Server 的 LLM 请求转发到 OpenClaw Gateway
 """
-import asyncio
-import json
-import logging
+import os
 import time
 import uuid
-from typing import Optional, List, Dict, Any
+from typing import Optional, List
 
 import httpx
 import uvicorn
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from config import config
@@ -55,45 +52,54 @@ class ChatCompletionResponse(BaseModel):
 # ─────────────── OpenClaw 客户端 ───────────────
 
 class OpenClawClient:
-    def __init__(self, base_url: str, agent: str, model: Optional[str] = None):
+    def __init__(self, base_url: str, token: str, agent: str, model: Optional[str] = None):
         self.base_url = base_url.rstrip("/")
+        self.token = token
         self.agent = agent
         self.model = model
-        self.client = httpx.AsyncClient(timeout=300.0)
-    
-    async def chat(self, messages: List[Message], stream: bool = False) -> str:
-        """调用 OpenClaw Gateway API"""
-        # 构建请求
-        history = []
-        for msg in messages[:-1]:
-            history.append({"role": msg.role, "content": msg.content})
         
-        user_message = messages[-1].content
+        # 禁用代理（本地请求不需要代理）
+        transport = httpx.AsyncHTTPTransport(
+            trust_env=False  # 忽略环境变量中的代理设置
+        )
+        self.client = httpx.AsyncClient(timeout=300.0, transport=transport)
+    
+    async def chat(self, messages: List[Message]) -> str:
+        """调用 OpenClaw Gateway OpenAI API"""
+        # 转换为 OpenAI 格式
+        openai_messages = [{"role": m.role, "content": m.content} for m in messages]
         
         payload = {
-            "agent": self.agent,
-            "message": user_message,
+            "model": f"openclaw:{self.agent}",
+            "messages": openai_messages,
+            "stream": False
         }
         
-        if history:
-            payload["history"] = history
+        headers = {
+            "Authorization": f"Bearer {self.token}",
+            "Content-Type": "application/json",
+            "x-openclaw-agent-id": self.agent
+        }
         
-        if self.model:
-            payload["model"] = self.model
-        
-        logger.info(f"[OpenClaw] Sending request: {len(messages)} messages, last: {user_message[:50]}...")
+        logger.info(f"[OpenClaw] Sending {len(messages)} messages to agent '{self.agent}'")
         
         try:
             resp = await self.client.post(
-                f"{self.base_url}/api/chat",
+                f"{self.base_url}/v1/chat/completions",
                 json=payload,
+                headers=headers,
                 timeout=300.0
             )
             resp.raise_for_status()
             data = resp.json()
-            reply = data.get("reply", "")
+            
+            if "choices" not in data or not data["choices"]:
+                raise HTTPException(status_code=502, detail="OpenClaw returned empty response")
+            
+            reply = data["choices"][0]["message"]["content"]
             logger.info(f"[OpenClaw] Got reply: {reply[:100]}...")
             return reply
+            
         except httpx.HTTPError as e:
             logger.error(f"[OpenClaw] HTTP error: {e}")
             raise HTTPException(status_code=502, detail=f"OpenClaw error: {str(e)}")
@@ -114,11 +120,12 @@ openclaw_client: Optional[OpenClawClient] = None
 async def startup():
     global openclaw_client
     openclaw_cfg = config.get("openclaw", {})
-    base_url = openclaw_cfg.get("base_url", "http://127.0.0.1:8080")
+    base_url = openclaw_cfg.get("base_url", "http://127.0.0.1:18789")
+    token = openclaw_cfg.get("token", "")
     agent = openclaw_cfg.get("agent", "main")
     model = openclaw_cfg.get("model")
     
-    openclaw_client = OpenClawClient(base_url, agent, model)
+    openclaw_client = OpenClawClient(base_url, token, agent, model)
     logger.info(f"[Adapter] Started, OpenClaw: {base_url}, agent: {agent}")
 
 
@@ -145,7 +152,7 @@ async def chat_completions(req: ChatCompletionRequest):
         raise HTTPException(status_code=400, detail="messages cannot be empty")
     
     # 调用 OpenClaw
-    reply = await openclaw_client.chat(req.messages, req.stream)
+    reply = await openclaw_client.chat(req.messages)
     
     # 返回 OpenAI 格式
     return ChatCompletionResponse(

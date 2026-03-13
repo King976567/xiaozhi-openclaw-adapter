@@ -186,3 +186,28 @@ python3 adapter.py
 ```bash
 cat ~/.openclaw/openclaw.json | jq -r '.gateway.auth.token'
 ```
+
+## 使用 macOS Keychain（推荐）
+
+凭证已存储在 macOS Keychain 中，无需手动配置 `.env` 文件。
+
+### 启动 Adapter
+
+```bash
+./start.sh
+```
+
+脚本会自动从 Keychain 读取 `OPENCLAW_TOKEN`。
+
+### 手动读取凭证
+
+```bash
+security find-generic-password -a openclaw -s openclaw-gateway-token -w
+```
+
+### 更新凭证
+
+```bash
+# 更新 token
+security add-generic-password -a openclaw -s openclaw-gateway-token -w "new_token_here" -U
+```

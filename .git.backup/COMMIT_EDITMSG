@@ -1,0 +1,9 @@
+Security: 移除硬编码 token，改用环境变量
+
+- config.yaml: token 改为 ${OPENCLAW_TOKEN}
+- config.py: 支持环境变量替换
+- .gitignore: 添加 .env 和 config.yaml.local
+- .env.example: 配置模板
+- README.md: 添加安全配置说明
+
+修复 GitGuardian 安全警报

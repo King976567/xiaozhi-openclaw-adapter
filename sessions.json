@@ -1,0 +1,13 @@
+{
+  "default": {
+    "device_id": "default",
+    "messages": [
+      {
+        "role": "user",
+        "content": "你好"
+      }
+    ],
+    "created_at": 1773381028.007518,
+    "last_active": 1773381028.007712
+  }
+}

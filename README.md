@@ -1,5 +1,8 @@
 # 小智 OpenClaw 适配器
 
+[![GitHub](https://img.shields.io/badge/GitHub-xiaozhi--openclaw--adapter-blue?logo=github)](https://github.com/King976567/xiaozhi-openclaw-adapter)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 将小智 Server 的 LLM 请求转发到 OpenClaw Gateway，实现 OpenAI 兼容 API。
 
 ## 架构
@@ -12,9 +15,21 @@
           OpenClaw Gateway (:8080)
 ```
 
+## 特性
+
+- ✅ **代码精简**：150 行核心代码（vs 旧版 2000+ 行）
+- ✅ **职责清晰**：只做协议转换，ASR/TTS 交给小智 Server
+- ✅ **无需额外配置**：不需要火山引擎 API key
+- ✅ **OpenAI 兼容**：标准 `/v1/chat/completions` 接口
+- ✅ **易于部署**：Python + FastAPI，依赖少
+
 ## 快速开始
 
 ```bash
+# 克隆仓库
+git clone https://github.com/King976567/xiaozhi-openclaw-adapter.git
+cd xiaozhi-openclaw-adapter
+
 # 安装依赖
 python3 -m venv .venv
 source .venv/bin/activate
@@ -60,6 +75,22 @@ LLM:
 - `POST /v1/chat/completions` — OpenAI 兼容聊天接口
 - `GET /v1/models` — 列出可用模型
 - `GET /health` — 健康检查
+
+## 测试
+
+```bash
+# 健康检查
+curl http://127.0.0.1:8765/health
+
+# 聊天测试
+curl -X POST http://127.0.0.1:8765/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openclaw",
+    "messages": [{"role": "user", "content": "你好"}],
+    "stream": false
+  }'
+```
 
 ## 开机自启（可选）
 
@@ -107,12 +138,21 @@ xiaozhi-adapter/
 ├── config.yaml           # 配置文件
 ├── logger_setup.py       # 日志配置
 ├── requirements.txt      # Python 依赖
+├── CHANGELOG.md          # 更新日志
+├── LICENSE               # MIT 许可证
 └── README.md             # 本文档
 ```
 
-## 优势
+## 相关项目
 
-- **代码简洁**：150 行核心代码（vs 旧版 2000+ 行）
-- **职责清晰**：只做协议转换，ASR/TTS 交给小智 Server
-- **无需额外配置**：不需要火山引擎 API key
-- **复用功能**：可以使用小智 Server 的 MCP、声纹识别、知识库等功能
+- [xiaozhi-esp32](https://github.com/78/xiaozhi-esp32) - 小智 ESP32 固件（官方）
+- [xiaozhi-esp32-server](https://github.com/xinnan-tech/xiaozhi-esp32-server) - 小智 Python 后端
+- [OpenClaw](https://github.com/openclaw/openclaw) - AI Agent 框架
+
+## 许可证
+
+[MIT License](LICENSE)
+
+## 更新日志
+
+查看 [CHANGELOG.md](CHANGELOG.md)
